@@ -206,6 +206,12 @@ public class Property {
 		this.propertyStatus = PropertyStatus.DELETED;
 	}
 
+	// 같은 값으로 저장만 누른 경우를 가린다. 금액은 소수 자릿수가 달라도 같은 값이면 같다 (NOTIFY_020)
+	public boolean hasSameLeaseTerms(LeaseType leaseType, BigDecimal deposit, BigDecimal monthlyRent) {
+		return this.leaseType == leaseType && this.deposit.compareTo(deposit) == 0
+			&& this.monthlyRent.compareTo(monthlyRent) == 0;
+	}
+
 	// 계약된 가격은 바꿀 수 없고, 삭제한 매물은 목록에서도 빠져 있다 (PROPERTY_006)
 	public boolean isUpdatableByLandlord() {
 		return propertyStatus != PropertyStatus.CONTRACTED && propertyStatus != PropertyStatus.DELETED;
