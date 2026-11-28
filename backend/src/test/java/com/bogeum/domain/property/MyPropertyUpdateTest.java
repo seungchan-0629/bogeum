@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -16,8 +17,11 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 
 import com.bogeum.common.enums.BrokerageStatus;
+import com.bogeum.common.enums.FavoriteChangeType;
 import com.bogeum.common.enums.LeaseType;
 import com.bogeum.common.enums.PropertyStatus;
 import com.bogeum.common.enums.Role;
@@ -44,6 +48,7 @@ import jakarta.persistence.EntityManager;
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({PropertyService.class, ChatService.class})
+@RecordApplicationEvents
 class MyPropertyUpdateTest {
 
 	@Autowired
@@ -56,6 +61,8 @@ class MyPropertyUpdateTest {
 	private UserRepository userRepository;
 	@Autowired
 	private EntityManager entityManager;
+	@Autowired
+	private ApplicationEvents events;
 	// 수정에 쓰지 않는 의존성
 	@MockitoBean
 	private UserService userService;
@@ -143,6 +150,23 @@ class MyPropertyUpdateTest {
 		propertyService.updateMyProperty(landlord.getUserId(), propertyId, monthly(500_000));
 
 		assertEquals(PropertyStatus.HIDDEN, reload(propertyId).getPropertyStatus());
+	}
+
+	@Test
+	@DisplayName("공개 중인 매물의 가격이 실제로 바뀔 때만 관심 매물 변동을 알리고, 같은 값이거나 숨긴 매물이면 알리지 않는다")
+	void publishesPriceChangedOnlyWhenActiveAndChanged() {
+		Long activeId = request(landlord, PropertyStatus.ACTIVE);
+		Long hiddenId = request(landlord, PropertyStatus.HIDDEN);
+
+		// 처음 값과 같은 1,000만 원 / 70만 원. 소수 자릿수만 달라도 같은 값이다
+		propertyService.updateMyProperty(landlord.getUserId(), activeId,
+			new PropertyDto.LeaseTermsRequest(LeaseType.MONTHLY, new BigDecimal("10000000.00"), BigDecimal.valueOf(700_000)));
+		propertyService.updateMyProperty(landlord.getUserId(), hiddenId, monthly(500_000));
+		assertEquals(0, events.stream(FavoritePropertyChangedEvent.class).count());
+
+		propertyService.updateMyProperty(landlord.getUserId(), activeId, monthly(650_000));
+		assertEquals(List.of(new FavoritePropertyChangedEvent(activeId, "서울특별시 마포구 월드컵로 61",
+			FavoriteChangeType.PRICE_CHANGED, null)), events.stream(FavoritePropertyChangedEvent.class).toList());
 	}
 
 	@Test

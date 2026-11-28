@@ -28,6 +28,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -39,6 +40,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.multipart.MultipartFile;
 
 import com.bogeum.common.enums.ChatRoomType;
+import com.bogeum.common.enums.FavoriteChangeType;
 import com.bogeum.common.enums.LeaseType;
 import com.bogeum.common.enums.PropertyStatus;
 import com.bogeum.common.enums.UserStatus;
@@ -50,6 +52,7 @@ import com.bogeum.domain.chat.model.ChatRoom;
 import com.bogeum.domain.contract.model.Contract;
 import com.bogeum.domain.contract.model.ContractDocument;
 import com.bogeum.domain.contract.model.ContractDto;
+import com.bogeum.domain.property.FavoritePropertyChangedEvent;
 import com.bogeum.domain.property.PropertyException;
 import com.bogeum.domain.property.PropertyRepository;
 import com.bogeum.domain.property.model.Property;
@@ -79,6 +82,8 @@ class ContractServiceTest {
 	private ImageProcessor imageProcessor;
 	@Mock
 	private ChatService chatService;
+	@Mock
+	private ApplicationEventPublisher eventPublisher;
 
 	private ContractService contractService;
 	private final User landlord = User.builder().userId(1L).name("박임대").email("park@example.com").build();
@@ -88,7 +93,7 @@ class ContractServiceTest {
 	@BeforeEach
 	void setUp() {
 		contractService = new ContractService(propertyRepository, chatRepository, contractRepository,
-			contractDocumentRepository, storageProvider, imageProcessor, chatService);
+			contractDocumentRepository, storageProvider, imageProcessor, chatService, eventPublisher);
 	}
 
 	@AfterEach
@@ -129,6 +134,9 @@ class ContractServiceTest {
 		assertEquals(PropertyStatus.CONTRACTED, property.getPropertyStatus());
 		// 계약하지 않은 문의자의 채팅방을 읽기 전용으로 바꾼다 (CHAT_009)
 		verify(chatService).updateReadOnlyByContract(property.getPropertyId(), seip.getUserId());
+		// 관심 매물로 담은 사람에게 계약 체결을 알리고, 계약한 임차인은 뺀다 (NOTIFY_020)
+		verify(eventPublisher).publishEvent(new FavoritePropertyChangedEvent(20L, "서울특별시 마포구 월드컵로 61",
+			FavoriteChangeType.CONTRACTED, seip.getUserId()));
 
 		var documents = ArgumentCaptor.forClass(ContractDocument.class);
 		verify(contractDocumentRepository, times(2)).save(documents.capture());
@@ -219,7 +227,7 @@ class ContractServiceTest {
 				request(2L, "9500000", "600000", 25, LocalDate.now()), List.of(photo())));
 			assertEquals(ErrorCode.PROPERTY_NOT_CONTRACTABLE, exception.getErrorCode());
 		}
-		verifyNoInteractions(chatRepository, contractRepository, storage);
+		verifyNoInteractions(chatRepository, contractRepository, storage, eventPublisher);
 	}
 
 	@Test
@@ -406,7 +414,7 @@ class ContractServiceTest {
 
 	private Property givenPropertyForUpdate(LeaseType leaseType, PropertyStatus status) {
 		Property property = Property.builder().propertyId(20L).landlord(landlord).agent(agent).leaseType(leaseType)
-			.deposit(new BigDecimal("10000000")).propertyStatus(status).build();
+			.deposit(new BigDecimal("10000000")).roadAddress("서울특별시 마포구 월드컵로 61").propertyStatus(status).build();
 		when(propertyRepository.findForUpdateByPropertyIdAndAgent_UserId(20L, 101L)).thenReturn(Optional.of(property));
 		return property;
 	}
