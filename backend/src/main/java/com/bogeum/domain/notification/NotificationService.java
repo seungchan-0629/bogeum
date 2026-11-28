@@ -8,9 +8,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.bogeum.common.enums.FavoriteChangeType;
 import com.bogeum.common.enums.MessageType;
 import com.bogeum.common.enums.NotificationRefType;
 import com.bogeum.common.enums.NotificationType;
+import com.bogeum.domain.favorite.FavoriteRepository;
 import com.bogeum.domain.notification.model.Notification;
 import com.bogeum.domain.notification.model.NotificationDto;
 import com.bogeum.domain.user.UserRepository;
@@ -29,6 +31,7 @@ public class NotificationService {
 
 	private final NotificationRepository notificationRepository;
 	private final UserRepository userRepository;
+	private final FavoriteRepository favoriteRepository;
 	private final ApplicationEventPublisher eventPublisher;
 
 	/** 알림 한 건을 만든다. 각 기능의 알림은 이 메서드로 만든다 (NOTIFY_001) */
@@ -69,6 +72,29 @@ public class NotificationService {
 		createNotification(userRepository.getReferenceById(agentUserId), NotificationType.BROKERAGE_REQUESTED,
 			BROKERAGE_REQUESTED_TITLE, landlordName + "님이 " + roadAddress + " 매물 중개를 신청했어요.",
 			NotificationRefType.BROKERAGE_REQUEST, brokerageRequestId);
+	}
+
+	/**
+	 * 관심 매물의 가격이 바뀌거나 삭제·계약되면 그 매물을 담은 사람 모두에게 알림을 만든다 (NOTIFY_020).
+	 * 매물 쪽 저장이 끝난 뒤 불리므로 새 트랜잭션에서 한 번에 저장한다
+	 */
+	@Transactional(propagation = Propagation.REQUIRES_NEW)
+	public void createFavoriteChangedNotifications(Long propertyId, String roadAddress, FavoriteChangeType changeType,
+			Long excludedUserId) {
+		String title = switch (changeType) {
+			case PRICE_CHANGED -> "관심 매물 가격 변경";
+			case DELETED -> "관심 매물 삭제";
+			case CONTRACTED -> "관심 매물 계약 완료";
+		};
+		String body = roadAddress + switch (changeType) {
+			case PRICE_CHANGED -> " 매물의 가격이 바뀌었어요.";
+			case DELETED -> " 매물이 삭제됐어요.";
+			case CONTRACTED -> " 매물의 계약이 체결됐어요.";
+		};
+		favoriteRepository.findUserIdsByPropertyId(propertyId).stream()
+			.filter(userId -> !userId.equals(excludedUserId))
+			.forEach(userId -> createNotification(userRepository.getReferenceById(userId), NotificationType.FAVORITE_CHANGED,
+				title, body, NotificationRefType.PROPERTY, propertyId));
 	}
 
 	/**
