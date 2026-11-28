@@ -9,6 +9,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import com.bogeum.domain.chat.ChatMessageCreatedEvent;
 import com.bogeum.domain.chat.ChatMessageReadEvent;
 import com.bogeum.domain.property.BrokerageRequestCreatedEvent;
+import com.bogeum.domain.property.FavoritePropertyChangedEvent;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -60,6 +61,18 @@ public class NotificationEventListener {
 		} catch (RuntimeException exception) {
 			log.error("중개 신청 알림 생성 실패: brokerageRequestId={}, agentUserId={}", event.brokerageRequestId(),
 				event.agentUserId(), exception);
+		}
+	}
+
+	// 관심 매물의 가격이 바뀌거나 삭제·계약이 확정되면 담은 사람에게 알린다 (NOTIFY_020)
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	public void createFavoriteChangedNotifications(FavoritePropertyChangedEvent event) {
+		try {
+			notificationService.createFavoriteChangedNotifications(event.propertyId(), event.roadAddress(),
+				event.changeType(), event.excludedUserId());
+		} catch (RuntimeException exception) {
+			log.error("관심 매물 변동 알림 생성 실패: propertyId={}, changeType={}", event.propertyId(), event.changeType(),
+				exception);
 		}
 	}
 
