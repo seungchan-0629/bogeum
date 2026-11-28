@@ -28,6 +28,10 @@ public interface FavoriteRepository extends JpaRepository<Favorite, Long> {
 	@Query("SELECT f.property.propertyId FROM Favorite f WHERE f.user.userId = :userId")
 	List<Long> findPropertyIdsByUserId(@Param("userId") Long userId);
 
+	// 이 매물을 담은 회원 번호 전부. 매물 가격이 바뀌거나 삭제·계약되면 이 사람들에게 알린다 (NOTIFY_020)
+	@Query("SELECT f.user.userId FROM Favorite f WHERE f.property.propertyId = :propertyId")
+	List<Long> findUserIdsByPropertyId(@Param("propertyId") Long propertyId);
+
 	// 사용자가 최근 담은 매물. 매물의 주소·지하철역으로 추천할 관심 지역을 정한다 (RECOMMEND_001)
 	@EntityGraph(attributePaths = "property")
 	List<Favorite> findAllByUser_UserIdAndCreatedAtAfter(Long userId, LocalDateTime since);
