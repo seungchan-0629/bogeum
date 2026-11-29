@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.bogeum.common.enums.AsStatus;
 import com.bogeum.common.enums.FavoriteChangeType;
 import com.bogeum.common.enums.MessageType;
 import com.bogeum.common.enums.NotificationRefType;
@@ -26,6 +27,9 @@ public class NotificationService {
 
 	private static final String CHAT_MESSAGE_TITLE = "새 메시지";
 	private static final String BROKERAGE_REQUESTED_TITLE = "새 중개 신청";
+	private static final String AS_REQUESTED_TITLE = "새 AS 요청";
+	private static final String AS_ANSWERED_TITLE = "AS 요청 답변";
+	private static final String AS_STATUS_CHANGED_TITLE = "AS 처리 상태 변경";
 	private static final int CHAT_PREVIEW_MAX_LENGTH = 100;
 	private static final int MAX_PAGE_SIZE = 20;
 
@@ -95,6 +99,46 @@ public class NotificationService {
 			.filter(userId -> !userId.equals(excludedUserId))
 			.forEach(userId -> createNotification(userRepository.getReferenceById(userId), NotificationType.FAVORITE_CHANGED,
 				title, body, NotificationRefType.PROPERTY, propertyId));
+	}
+
+	/**
+	 * 임차인이 AS를 접수하면 매물 임대인에게 알림을 만든다 (NOTIFY_015).
+	 * 접수 저장이 끝난 뒤 불리므로 새 트랜잭션에서 저장한다
+	 */
+	@Transactional(propagation = Propagation.REQUIRES_NEW)
+	public void createAfterSalesRequestNotification(Long landlordUserId, Long asRequestId, String tenantName,
+			String roadAddress) {
+		createNotification(userRepository.getReferenceById(landlordUserId), NotificationType.AS_REQUESTED,
+			AS_REQUESTED_TITLE, tenantName + "님이 " + roadAddress + " 매물에 AS를 요청했어요.",
+			NotificationRefType.AS_REQUEST, asRequestId);
+	}
+
+	/**
+	 * 임대인이 AS 요청에 댓글로 답변하면 접수한 임차인에게 알림을 만든다 (NOTIFY_016).
+	 * 댓글 내용은 길이와 개인 내용 문제로 넣지 않는다. 댓글 저장이 끝난 뒤 불리므로 새 트랜잭션에서 저장한다
+	 */
+	@Transactional(propagation = Propagation.REQUIRES_NEW)
+	public void createAfterSalesCommentNotification(Long tenantUserId, Long asRequestId, String roadAddress) {
+		createNotification(userRepository.getReferenceById(tenantUserId), NotificationType.AS_ANSWERED,
+			AS_ANSWERED_TITLE, roadAddress + " 매물 AS 요청에 답변이 달렸어요.", NotificationRefType.AS_REQUEST, asRequestId);
+	}
+
+	/**
+	 * 임대인이 AS 처리 상태를 바꾸면 접수한 임차인에게 알림을 만든다 (NOTIFY_016).
+	 * 상태 변경 저장이 끝난 뒤 불리므로 새 트랜잭션에서 저장한다
+	 */
+	@Transactional(propagation = Propagation.REQUIRES_NEW)
+	public void createAfterSalesStatusNotification(Long tenantUserId, Long asRequestId, String roadAddress,
+			AsStatus asStatus) {
+		String statusLabel = switch (asStatus) {
+			case RECEIVED -> "접수 완료";
+			case CHECKING -> "확인 중";
+			case IN_PROGRESS -> "처리 중";
+			case COMPLETED -> "처리 완료";
+		};
+		createNotification(userRepository.getReferenceById(tenantUserId), NotificationType.AS_ANSWERED,
+			AS_STATUS_CHANGED_TITLE, roadAddress + " 매물 AS 요청이 '" + statusLabel + "' 상태로 바뀌었어요.",
+			NotificationRefType.AS_REQUEST, asRequestId);
 	}
 
 	/**

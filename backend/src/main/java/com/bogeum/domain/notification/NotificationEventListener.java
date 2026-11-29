@@ -6,6 +6,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import com.bogeum.domain.aftersales.AfterSalesCommentCreatedEvent;
+import com.bogeum.domain.aftersales.AfterSalesRequestCreatedEvent;
+import com.bogeum.domain.aftersales.AfterSalesStatusChangedEvent;
 import com.bogeum.domain.chat.ChatMessageCreatedEvent;
 import com.bogeum.domain.chat.ChatMessageReadEvent;
 import com.bogeum.domain.property.BrokerageRequestCreatedEvent;
@@ -72,6 +75,42 @@ public class NotificationEventListener {
 				event.changeType(), event.excludedUserId());
 		} catch (RuntimeException exception) {
 			log.error("관심 매물 변동 알림 생성 실패: propertyId={}, changeType={}", event.propertyId(), event.changeType(),
+				exception);
+		}
+	}
+
+	// AS 접수가 확정되면 매물 임대인에게 알린다 (NOTIFY_015)
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	public void createAfterSalesRequestNotification(AfterSalesRequestCreatedEvent event) {
+		try {
+			notificationService.createAfterSalesRequestNotification(event.landlordUserId(), event.asRequestId(),
+				event.tenantName(), event.roadAddress());
+		} catch (RuntimeException exception) {
+			log.error("AS 접수 알림 생성 실패: asRequestId={}, landlordUserId={}", event.asRequestId(),
+				event.landlordUserId(), exception);
+		}
+	}
+
+	// AS 답변 댓글이 확정되면 접수한 임차인에게 알린다 (NOTIFY_016)
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	public void createAfterSalesCommentNotification(AfterSalesCommentCreatedEvent event) {
+		try {
+			notificationService.createAfterSalesCommentNotification(event.tenantUserId(), event.asRequestId(),
+				event.roadAddress());
+		} catch (RuntimeException exception) {
+			log.error("AS 답변 알림 생성 실패: asRequestId={}, tenantUserId={}", event.asRequestId(),
+				event.tenantUserId(), exception);
+		}
+	}
+
+	// AS 처리 상태 변경이 확정되면 접수한 임차인에게 알린다 (NOTIFY_016)
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	public void createAfterSalesStatusNotification(AfterSalesStatusChangedEvent event) {
+		try {
+			notificationService.createAfterSalesStatusNotification(event.tenantUserId(), event.asRequestId(),
+				event.roadAddress(), event.asStatus());
+		} catch (RuntimeException exception) {
+			log.error("AS 처리 상태 알림 생성 실패: asRequestId={}, asStatus={}", event.asRequestId(), event.asStatus(),
 				exception);
 		}
 	}

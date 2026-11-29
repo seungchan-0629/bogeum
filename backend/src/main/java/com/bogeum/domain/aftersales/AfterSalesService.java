@@ -8,12 +8,14 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
+import com.bogeum.common.enums.AsStatus;
 import com.bogeum.domain.aftersales.model.AfterSalesDto;
 import com.bogeum.domain.aftersales.model.AfterSalesComment;
 import com.bogeum.domain.aftersales.model.AfterSalesRequest;
@@ -36,11 +38,13 @@ public class AfterSalesService {
 	private final ImageProcessor imageProcessor;
 	private final ObjectProvider<AfterSalesImageStorage> storageProvider;
 	private final int maxCount;
+	private final ApplicationEventPublisher eventPublisher;
 
 	public AfterSalesService(AfterSalesRepository afterSalesRepository, ContractRepository contractRepository,
 			AfterSalesRequestImageRepository imageRepository, AfterSalesCommentRepository commentRepository,
 			ImageProcessor imageProcessor,
-			ObjectProvider<AfterSalesImageStorage> storageProvider, @Value("${as-image.max-count:10}") int maxCount) {
+			ObjectProvider<AfterSalesImageStorage> storageProvider, @Value("${as-image.max-count:10}") int maxCount,
+			ApplicationEventPublisher eventPublisher) {
 		this.afterSalesRepository = afterSalesRepository;
 		this.contractRepository = contractRepository;
 		this.imageRepository = imageRepository;
@@ -51,6 +55,7 @@ public class AfterSalesService {
 			throw new IllegalArgumentException("사진 개수 상한은 1 이상이어야 합니다.");
 		}
 		this.maxCount = maxCount;
+		this.eventPublisher = eventPublisher;
 	}
 
 	/**
@@ -110,6 +115,10 @@ public class AfterSalesService {
 				imageRepository.save(AfterSalesRequestImage.builder().asRequest(saved).fileKey(key).build());
 			}
 		}
+		// 사진 저장까지 끝나 접수가 확정될 때만 알림이 가도록 마지막에 알린다 (NOTIFY_015)
+		eventPublisher.publishEvent(new AfterSalesRequestCreatedEvent(saved.getAsRequestId(),
+			contract.getProperty().getLandlord().getUserId(), contract.getTenant().getName(),
+			contract.getProperty().getRoadAddress()));
 		return AfterSalesDto.CreateResponse.from(saved);
 	}
 
@@ -122,6 +131,8 @@ public class AfterSalesService {
 		// 인증 사용자와 소유자가 같음을 조회에서 확인했으므로 요청의 작성자 ID를 신뢰할 필요가 없다.
 		var saved = commentRepository.save(AfterSalesComment.builder().asRequest(asRequest)
 			.author(asRequest.getProperty().getLandlord()).content(request.getContent().trim()).build());
+		eventPublisher.publishEvent(new AfterSalesCommentCreatedEvent(asRequestId, asRequest.getTenant().getUserId(),
+			asRequest.getProperty().getRoadAddress()));
 		return AfterSalesDto.CommentResponse.from(saved);
 	}
 
@@ -156,7 +167,13 @@ public class AfterSalesService {
 	public AfterSalesDto.StatusUpdateResponse updateAfterSalesStatus(Long userId, Long asRequestId,
 			AfterSalesDto.StatusUpdateRequest request) {
 		var asRequest = findOwnedRequestForUpdate(userId, asRequestId);
+		AsStatus previousStatus = asRequest.getAsStatus();
 		asRequest.changeStatus(request.getAsStatus());
+		// 같은 상태로 다시 저장하면 바뀐 게 없으니 알리지 않는다 (NOTIFY_016)
+		if (asRequest.getAsStatus() != previousStatus) {
+			eventPublisher.publishEvent(new AfterSalesStatusChangedEvent(asRequestId, asRequest.getTenant().getUserId(),
+				asRequest.getProperty().getRoadAddress(), asRequest.getAsStatus()));
+		}
 		return AfterSalesDto.StatusUpdateResponse.from(asRequest);
 	}
 
