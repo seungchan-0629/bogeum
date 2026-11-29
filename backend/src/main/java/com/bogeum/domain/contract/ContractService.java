@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -17,6 +18,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.multipart.MultipartFile;
 
 import com.bogeum.common.enums.ChatRoomType;
+import com.bogeum.common.enums.FavoriteChangeType;
 import com.bogeum.common.enums.LeaseType;
 import com.bogeum.common.enums.UserStatus;
 import com.bogeum.domain.chat.ChatRepository;
@@ -25,6 +27,7 @@ import com.bogeum.domain.chat.model.ChatRoom;
 import com.bogeum.domain.contract.model.Contract;
 import com.bogeum.domain.contract.model.ContractDocument;
 import com.bogeum.domain.contract.model.ContractDto;
+import com.bogeum.domain.property.FavoritePropertyChangedEvent;
 import com.bogeum.domain.property.PropertyException;
 import com.bogeum.domain.property.PropertyRepository;
 import com.bogeum.domain.property.model.Property;
@@ -51,6 +54,7 @@ public class ContractService {
 	private final ObjectProvider<ContractDocumentStorage> storageProvider;
 	private final ImageProcessor imageProcessor;
 	private final ChatService chatService;
+	private final ApplicationEventPublisher eventPublisher;
 
 	/**
 	 * 중개사가 맡은 공개 매물의 계약 정보와 계약서 이미지를 등록하고 매물을 계약 완료로 바꾼다 (PROPERTY_011).
@@ -102,6 +106,9 @@ public class ContractService {
 		saveDocuments(storage, contract, jpegs);
 		// 계약하지 않은 문의자의 채팅방은 읽기 전용이 된다. 계약 당사자 방은 그대로 쓴다 (CHAT_009)
 		chatService.updateReadOnlyByContract(property.getPropertyId(), tenant.getUserId());
+		// 계약한 임차인이 이 매물을 담아 뒀어도 자기 계약 알림은 받지 않는다 (NOTIFY_020)
+		eventPublisher.publishEvent(new FavoritePropertyChangedEvent(property.getPropertyId(), property.getRoadAddress(),
+			FavoriteChangeType.CONTRACTED, tenant.getUserId()));
 		return ContractDto.SaveResponse.from(contract);
 	}
 

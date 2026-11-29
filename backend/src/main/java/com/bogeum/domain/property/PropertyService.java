@@ -25,6 +25,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.bogeum.common.enums.ApprovalStatus;
 import com.bogeum.common.enums.BrokerageStatus;
+import com.bogeum.common.enums.FavoriteChangeType;
 import com.bogeum.common.enums.LeaseType;
 import com.bogeum.common.enums.PropertyStatus;
 import com.bogeum.domain.agent.AgentRepository;
@@ -366,7 +367,13 @@ public class PropertyService {
 		Property property = requireNotDeleted(
 			propertyRepository.findForUpdateByPropertyIdAndLandlord_UserId(propertyId, landlordUserId));
 		BigDecimal rent = validateLeasePrice(request.getLeaseType(), request.getDeposit(), request.getMonthlyRent());
+		boolean isPriceChanged = !property.hasSameLeaseTerms(request.getLeaseType(), request.getDeposit(), rent);
 		property.updateLeaseTerms(request.getLeaseType(), request.getDeposit(), rent);
+		// 숨긴 매물은 담은 사람이 상세를 볼 수 없어서 공개 중일 때만 알린다 (NOTIFY_020)
+		if (isPriceChanged && property.getPropertyStatus() == PropertyStatus.ACTIVE) {
+			eventPublisher.publishEvent(new FavoritePropertyChangedEvent(propertyId, property.getRoadAddress(),
+				FavoriteChangeType.PRICE_CHANGED, null));
+		}
 	}
 
 	/**
@@ -408,9 +415,12 @@ public class PropertyService {
 	 */
 	@Transactional
 	public void deleteMyProperty(Long landlordUserId, Long propertyId) {
-		requireNotDeleted(propertyRepository.findForUpdateByPropertyIdAndLandlord_UserId(propertyId, landlordUserId))
-			.delete();
+		Property property = requireNotDeleted(
+			propertyRepository.findForUpdateByPropertyIdAndLandlord_UserId(propertyId, landlordUserId));
+		property.delete();
 		chatService.updateReadOnlyByDelete(propertyId);
+		eventPublisher.publishEvent(new FavoritePropertyChangedEvent(propertyId, property.getRoadAddress(),
+			FavoriteChangeType.DELETED, null));
 	}
 
 	/**

@@ -15,9 +15,12 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 
 import com.bogeum.common.enums.BrokerageStatus;
 import com.bogeum.common.enums.ChatStatus;
+import com.bogeum.common.enums.FavoriteChangeType;
 import com.bogeum.common.enums.LeaseType;
 import com.bogeum.common.enums.PropertyStatus;
 import com.bogeum.common.enums.Role;
@@ -46,6 +49,7 @@ import jakarta.persistence.EntityManager;
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({PropertyService.class, ChatService.class})
+@RecordApplicationEvents
 class MyPropertyDeleteTest {
 
 	@Autowired
@@ -60,6 +64,8 @@ class MyPropertyDeleteTest {
 	private EntityManager entityManager;
 	@Autowired
 	private ChatRepository chatRepository;
+	@Autowired
+	private ApplicationEvents events;
 	// 삭제에 쓰지 않는 의존성
 	@MockitoBean
 	private UserService userService;
@@ -89,6 +95,9 @@ class MyPropertyDeleteTest {
 		// 그 매물의 채팅방은 읽기 전용이 된다 (CHAT_009)
 		assertEquals(List.of(ChatStatus.READ_ONLY), chatRepository.findAllByProperty_PropertyId(propertyId).stream()
 			.map(ChatRoom::getChatStatus).toList());
+		// 관심 매물로 담은 사람에게 삭제를 알린다 (NOTIFY_020)
+		assertEquals(List.of(new FavoritePropertyChangedEvent(propertyId, "서울특별시 마포구 월드컵로 61",
+			FavoriteChangeType.DELETED, null)), events.stream(FavoritePropertyChangedEvent.class).toList());
 	}
 
 	@Test
