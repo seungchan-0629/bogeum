@@ -19,6 +19,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import java.util.Arrays;
 import java.util.stream.Stream;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -47,13 +48,14 @@ class AfterSalesServiceTest {
 	@SuppressWarnings("unchecked")
 	private final ObjectProvider<AfterSalesImageStorage> provider = mock(ObjectProvider.class);
 	private final AfterSalesImageStorage storage = mock(AfterSalesImageStorage.class);
+	private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
 	private final LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
 	private AfterSalesService service;
 	private final AfterSalesDto.CreateRequest request = new AfterSalesDto.CreateRequest(1L, " 누수 수리 ");
 
 	@BeforeEach
 	void setUp() {
-		service = new AfterSalesService(requests, contracts, images, comments, processor, provider, 10);
+		service = new AfterSalesService(requests, contracts, images, comments, processor, provider, 10, eventPublisher);
 		when(requests.save(any())).thenAnswer(call -> call.getArgument(0));
 	}
 
@@ -66,7 +68,8 @@ class AfterSalesServiceTest {
 
 	private void contract(LocalDate start, LocalDate end) {
 		when(contracts.findById(1L)).thenReturn(Optional.of(Contract.builder()
-			.tenant(User.builder().userId(7L).build()).property(Property.builder().propertyId(3L).build())
+			.tenant(User.builder().userId(7L).name("임차인").build()).property(Property.builder().propertyId(3L)
+				.landlord(User.builder().userId(5L).build()).roadAddress("서울특별시 마포구 테스트로 1").build())
 			.startAt(start.atTime(23, 59)).endAt(end.atStartOfDay()).build()));
 	}
 
@@ -80,6 +83,8 @@ class AfterSalesServiceTest {
 		assertEquals(3L, captor.getValue().getProperty().getPropertyId());
 		assertEquals("누수 수리", captor.getValue().getContent());
 		verifyNoInteractions(provider, images);
+		// 매물 임대인에게 알린다 (NOTIFY_015). 목 저장소라 접수 번호는 비어 있다
+		verify(eventPublisher).publishEvent(new AfterSalesRequestCreatedEvent(null, 5L, "임차인", "서울특별시 마포구 테스트로 1"));
 	}
 
 	@Test
@@ -88,6 +93,7 @@ class AfterSalesServiceTest {
 		assertEquals(ErrorCode.ACCESS_DENIED, assertThrows(AfterSalesException.class,
 			() -> service.createAfterSalesRequest(8L, request, null)).getErrorCode());
 		verify(requests, never()).save(any());
+		verifyNoInteractions(eventPublisher);
 	}
 
 	@Test
@@ -113,6 +119,7 @@ class AfterSalesServiceTest {
 		assertEquals(ErrorCode.AS_STORAGE_UNAVAILABLE, assertThrows(AfterSalesException.class,
 			() -> service.createAfterSalesRequest(7L, request, List.of(photo()))).getErrorCode());
 		verify(requests, never()).save(any());
+		verifyNoInteractions(eventPublisher);
 	}
 
 	@Test
@@ -142,7 +149,7 @@ class AfterSalesServiceTest {
 			() -> service.createAfterSalesRequest(7L, request, List.of(photo()))).getErrorCode());
 		TransactionSynchronizationManager.getSynchronizations().forEach(sync -> sync.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
 		verify(storage).delete(any());
-		verifyNoInteractions(images);
+		verifyNoInteractions(images, eventPublisher);
 	}
 
 	@Test
@@ -271,6 +278,8 @@ class AfterSalesServiceTest {
 		assertEquals(AsStatus.CHECKING, asRequest.getAsStatus());
 		verify(requests, never()).save(any());
 		verifyNoInteractions(images, contracts, provider, processor, storage);
+		// 접수한 임차인에게 답변을 알린다 (NOTIFY_016)
+		verify(eventPublisher).publishEvent(new AfterSalesCommentCreatedEvent(10L, 8L, "서울특별시 마포구 테스트로 1"));
 	}
 
 	@Test
@@ -281,7 +290,7 @@ class AfterSalesServiceTest {
 
 		assertEquals(ErrorCode.AS_ALREADY_COMPLETED, assertThrows(AfterSalesException.class,
 			() -> service.createAfterSalesComment(7L, 10L, new AfterSalesDto.CommentCreateRequest("추가 조치"))).getErrorCode());
-		verifyNoInteractions(comments);
+		verifyNoInteractions(comments, eventPublisher);
 	}
 
 	@ParameterizedTest
@@ -297,7 +306,7 @@ class AfterSalesServiceTest {
 			}
 		});
 		assertEquals(ErrorCode.AS_REQUEST_NOT_FOUND, exception.getErrorCode());
-		verifyNoInteractions(comments, images, contracts, provider, processor, storage);
+		verifyNoInteractions(comments, images, contracts, provider, processor, storage, eventPublisher);
 	}
 
 	@Test
@@ -331,6 +340,12 @@ class AfterSalesServiceTest {
 		assertEquals(target, request.getAsStatus());
 		verify(requests, never()).save(any());
 		verifyNoInteractions(comments, images, contracts, provider, processor, storage);
+		// 실제로 바뀐 경우만 임차인에게 알리고, 같은 상태 재요청은 알리지 않는다 (NOTIFY_016)
+		if (current == target) {
+			verifyNoInteractions(eventPublisher);
+		} else {
+			verify(eventPublisher).publishEvent(new AfterSalesStatusChangedEvent(10L, 8L, "서울특별시 마포구 테스트로 1", target));
+		}
 	}
 
 	private static Stream<Arguments> openStatusTransitions() {
@@ -348,7 +363,7 @@ class AfterSalesServiceTest {
 		assertEquals(ErrorCode.AS_ALREADY_COMPLETED, assertThrows(AfterSalesException.class,
 			() -> service.updateAfterSalesStatus(7L, 10L, new AfterSalesDto.StatusUpdateRequest(target.name()))).getErrorCode());
 		assertEquals(AsStatus.COMPLETED, request.getAsStatus());
-		verifyNoInteractions(comments);
+		verifyNoInteractions(comments, eventPublisher);
 	}
 
 	@Test
@@ -360,7 +375,7 @@ class AfterSalesServiceTest {
 		assertEquals(AsStatus.COMPLETED,
 			service.updateAfterSalesStatus(7L, 10L, new AfterSalesDto.StatusUpdateRequest("COMPLETED")).getAsStatus());
 		verify(requests, never()).save(any());
-		verifyNoInteractions(comments);
+		verifyNoInteractions(comments, eventPublisher);
 	}
 
 	private AfterSalesRequest receivedRequest() {
