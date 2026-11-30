@@ -20,4 +20,9 @@ public interface ContractRepository extends JpaRepository<Contract, Long> {
 
 	@EntityGraph(attributePaths = {"property"})
 	List<Contract> findAllByLandlord_UserIdOrderByContractedAtDescContractIdDesc(Long landlordUserId);
+
+	// 로그인 정보의 계약상 역할을 정할 때 계약이 있는지만 본다 (PROPERTY_011)
+	boolean existsByLandlord_UserId(Long landlordUserId);
+
+	boolean existsByTenant_UserId(Long tenantUserId);
 }
