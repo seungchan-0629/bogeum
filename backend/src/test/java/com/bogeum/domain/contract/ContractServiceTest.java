@@ -406,6 +406,23 @@ class ContractServiceTest {
 		assertEquals(0L, response.getTotalElements());
 	}
 
+	@Test
+	@DisplayName("계약상 역할은 임대인인 계약이 있으면 LANDLORD, 임차인인 계약이 있으면 TENANT를 이 순서로 주고, 계약이 없으면 빈 목록을 준다")
+	void readsContractRoles() {
+		when(contractRepository.existsByLandlord_UserId(1L)).thenReturn(true);
+		when(contractRepository.existsByTenant_UserId(1L)).thenReturn(true);
+		when(contractRepository.existsByLandlord_UserId(2L)).thenReturn(false);
+		when(contractRepository.existsByTenant_UserId(2L)).thenReturn(true);
+		when(contractRepository.existsByLandlord_UserId(3L)).thenReturn(true);
+		when(contractRepository.existsByTenant_UserId(3L)).thenReturn(false);
+
+		assertEquals(List.of("LANDLORD", "TENANT"), contractService.readContractRoles(1L));
+		assertEquals(List.of("TENANT"), contractService.readContractRoles(2L));
+		assertEquals(List.of("LANDLORD"), contractService.readContractRoles(3L));
+		// 목 저장소는 따로 정하지 않으면 계약이 없다고 답한다
+		assertEquals(List.of(), contractService.readContractRoles(4L));
+	}
+
 	private void assertContractError(ErrorCode errorCode, ContractDto.ContractRequest request) {
 		var exception = assertThrows(ContractException.class,
 			() -> contractService.createContract(101L, request, List.of(photo())));

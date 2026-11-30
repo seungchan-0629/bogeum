@@ -197,7 +197,9 @@ class AuthIntegrationTests {
 		AuthResult result = login(account);
 		mvc.perform(get("/auth/me").param("userId", "999999").header("Authorization", "Bearer " + result.getAccessToken()))
 			.andExpect(status().isOk()).andExpect(jsonPath("$.userId").value(account.user().getUserId()))
-			.andExpect(jsonPath("$.passwordHash").doesNotExist());
+			.andExpect(jsonPath("$.passwordHash").doesNotExist())
+			// 계약이 없는 회원은 계약상 역할이 빈 목록이다 (PROPERTY_011)
+			.andExpect(jsonPath("$.contractRoles").isEmpty());
 		mvc.perform(get("/api/v1/admin/auth-check").header("Authorization", "Bearer " + result.getAccessToken()))
 			.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
 	}

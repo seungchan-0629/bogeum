@@ -2,6 +2,7 @@ package com.bogeum.domain.user;
 
 import com.bogeum.domain.agent.AgentService;
 import com.bogeum.domain.agent.model.Agent;
+import com.bogeum.domain.contract.ContractService;
 import com.bogeum.domain.user.model.User;
 import com.bogeum.domain.user.model.SocialAuthorization;
 import com.bogeum.common.enums.Role;
@@ -41,6 +42,7 @@ public class UserController {
 	private static final String SOCIAL_AUTHORIZATION = "socialAuthorization";
 	private final UserService userService;
 	private final AgentService agentService;
+	private final ContractService contractService;
 
 	/** 일반 회원가입 정보를 검증하고 생성된 사용자 식별자를 반환한다. */
 	@PostMapping("/signup/user")
@@ -94,7 +96,7 @@ public class UserController {
 				body.getPhone(), body.getVerificationToken(), body.getAgreements().getPrivacyCollect(),
 				body.getAgreements().getThirdPartyProvide());
 			session.removeAttribute(SOCIAL_AUTHORIZATION);
-			return TokenResponse.from(result);
+			return tokenResponse(result);
 		}
 	}
 
@@ -108,7 +110,7 @@ public class UserController {
 				return new UserDto.SocialLoginResponse(true, authorization.getName(), authorization.getEmail(), null);
 			}
 			session.removeAttribute(SOCIAL_AUTHORIZATION);
-			return new UserDto.SocialLoginResponse(false, null, null, TokenResponse.from(result));
+			return new UserDto.SocialLoginResponse(false, null, null, tokenResponse(result));
 		}
 	}
 
@@ -165,7 +167,7 @@ public class UserController {
 	@GetMapping("/me")
 	public LoginRes me(@AuthenticationPrincipal LoginUser loginUser) {
 		var user = userService.findUser(loginUser.getUserId());
-		return LoginRes.from(user, agentFor(user));
+		return loginRes(user);
 	}
 
 	/** 마스킹된 CSRF 값은 프론트의 메모리에 보관한다. 쿠키 원문은 JS로 읽지 않는다. */
@@ -192,7 +194,12 @@ public class UserController {
 	}
 
 	private TokenResponse tokenResponse(AuthResult result) {
-		return TokenResponse.from(result, agentFor(result.getUser()));
+		return TokenResponse.from(result, loginRes(result.getUser()));
+	}
+
+	// 로그인·갱신·소셜·내 정보 응답이 같은 사용자 정보(중개사 상태, 계약상 역할)를 주도록 한곳에서 만든다
+	private LoginRes loginRes(User user) {
+		return LoginRes.from(user, agentFor(user), contractService.readContractRoles(user.getUserId()));
 	}
 
 	private SocialProvider socialProvider(String provider) {

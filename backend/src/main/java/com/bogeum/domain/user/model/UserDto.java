@@ -234,24 +234,20 @@ public class UserDto {
 		@JsonInclude(JsonInclude.Include.NON_NULL)
 		private ApprovalStatus approvalStatus;
 		private LoginProvider lastLoginProvider;
-		//계약목록(임시)
-		private String[] contractRoles;
+		// 계약상 역할(LANDLORD·TENANT). 계약이 없으면 빈 목록이고 프론트가 입주·AS 등 계약 화면을 막는다 (PROPERTY_011)
+		private List<String> contractRoles;
 
 		/**
 		 * 사용자 엔티티를 로그인 응답으로 변환한다.
 		 */
-		public static LoginRes from(User user) {
-			return from(user, null);
-		}
-
-		public static LoginRes from(User user, Agent agent) {
+		public static LoginRes from(User user, Agent agent, List<String> contractRoles) {
 			return LoginRes.builder()
 				.userId(user.getUserId())
 				.name(user.getName())
 				.role(user.getRole())
 				.agentId(agent == null ? null : agent.getAgentProfileId())
 				.approvalStatus(agent == null ? null : agent.getApprovalStatus())
-				.contractRoles(new String[]{})
+				.contractRoles(contractRoles)
 				.lastLoginProvider(user.getLastLoginProvider())
 				.build();
 		}
@@ -300,12 +296,9 @@ public class UserDto {
 		private String refreshToken;
 		private Instant refreshExpiresAt;
 
-		public static TokenResponse from(AuthResult result) {
-			return from(result, null);
-		}
-		public static TokenResponse from(AuthResult result, Agent agent) {
+		public static TokenResponse from(AuthResult result, LoginRes user) {
 			return TokenResponse.builder()
-				.user(LoginRes.from(result.getUser(), agent))
+				.user(user)
 				.accessToken(result.getAccessToken())
 				.refreshToken(result.getRefreshToken())
 				.refreshExpiresAt(result.getRefreshExpiresAt())
