@@ -329,7 +329,8 @@ class OpenBankingTransferIntegrationTest {
 			.andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("CONTRACT_NOT_FOUND"));
 		Contract jeonse = Contract.builder().property(property(admin)).landlord(admin).tenant(admin).agent(admin)
 			.leaseType(LeaseType.JEONSE).deposit(BigDecimal.TEN)
-			.startAt(LocalDateTime.now()).endAt(LocalDateTime.now().plusYears(2)).build();
+			.startAt(LocalDateTime.now()).endAt(LocalDateTime.now().plusYears(2))
+			.brokerageFee(BigDecimal.ZERO).contractedAt(LocalDateTime.now()).build();
 		entityManager.persist(jeonse);
 		mockMvc.perform(remittancePost(admin).content(remittanceJson(jeonse.getContractId(), "fintech")))
 			.andExpect(status().isBadRequest());
@@ -352,7 +353,8 @@ class OpenBankingTransferIntegrationTest {
 	private Contract contract(User landlord, User tenant) {
 		var contract = Contract.builder().property(property(landlord)).landlord(landlord).tenant(tenant).agent(landlord)
 			.leaseType(LeaseType.MONTHLY).deposit(BigDecimal.valueOf(10000000)).monthlyRent(BigDecimal.valueOf(650000))
-			.startAt(LocalDateTime.of(2026, 1, 1, 0, 0)).endAt(LocalDateTime.of(2027, 12, 31, 0, 0)).build();
+			.startAt(LocalDateTime.of(2026, 1, 1, 0, 0)).endAt(LocalDateTime.of(2027, 12, 31, 0, 0))
+			.brokerageFee(BigDecimal.valueOf(300000)).contractedAt(LocalDateTime.of(2025, 12, 15, 0, 0)).build();
 		entityManager.persist(contract);
 		return contract;
 	}
