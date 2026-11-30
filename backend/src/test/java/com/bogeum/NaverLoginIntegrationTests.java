@@ -56,7 +56,8 @@ import tools.jackson.databind.json.JsonMapper;
 	"spring.datasource.url=jdbc:h2:mem:bogeum-naver-test;MODE=MySQL;NON_KEYWORDS=USER;DB_CLOSE_DELAY=-1",
 	"spring.datasource.driver-class-name=org.h2.Driver", "spring.datasource.username=sa", "spring.datasource.password=",
 	"spring.jpa.hibernate.ddl-auto=create-drop", "spring.jpa.show-sql=false", "spring.sql.init.mode=never",
-	"auth.cookie-secure=false", "naver.client-id=test-client", "naver.client-secret=test-secret"
+	"auth.cookie-secure=false", "naver.client-id=test-client", "naver.client-secret=test-secret",
+	"naver.redirect-uri=http://localhost:8080/auth/social/naver/callback", "naver.frontend-url=http://localhost:5173"
 })
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
