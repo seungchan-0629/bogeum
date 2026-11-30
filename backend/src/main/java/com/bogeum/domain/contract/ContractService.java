@@ -46,6 +46,9 @@ public class ContractService {
 	private static final int MAX_DOCUMENT_COUNT = 10;
 	// 중개 이력 한 페이지의 계약 수 (AGENT_003)
 	private static final int PAGE_SIZE = 10;
+	// 프론트 CONTRACT_ROLES와 같은 값 (PROPERTY_011)
+	private static final String LANDLORD_ROLE = "LANDLORD";
+	private static final String TENANT_ROLE = "TENANT";
 
 	private final PropertyRepository propertyRepository;
 	private final ChatRepository chatRepository;
@@ -137,6 +140,22 @@ public class ContractService {
 	public List<ContractDto.LandlordContractRes> readLandlordContracts(Long landlordUserId) {
 		return contractRepository.findAllByLandlord_UserIdOrderByContractedAtDescContractIdDesc(landlordUserId)
 			.stream().map(ContractDto.LandlordContractRes::from).toList();
+	}
+
+	/**
+	 * 로그인 정보에 담을 계약상 역할. 임대인인 계약이 있으면 LANDLORD, 임차인인 계약이 있으면 TENANT (PROPERTY_011).
+	 * 끝난 계약도 정산·기록을 봐야 해서 포함하고, 계약 기간은 각 기능(AS 접수 등)에서 확인한다
+	 */
+	@Transactional(readOnly = true)
+	public List<String> readContractRoles(Long userId) {
+		List<String> contractRoles = new ArrayList<>();
+		if (contractRepository.existsByLandlord_UserId(userId)) {
+			contractRoles.add(LANDLORD_ROLE);
+		}
+		if (contractRepository.existsByTenant_UserId(userId)) {
+			contractRoles.add(TENANT_ROLE);
+		}
+		return contractRoles;
 	}
 
 	/**
