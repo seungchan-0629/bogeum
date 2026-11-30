@@ -47,6 +47,8 @@ class UserControllerTest {
 	private UserService userService;
 	@MockitoBean
 	private com.bogeum.domain.agent.AgentService agentService;
+	@MockitoBean
+	private com.bogeum.domain.contract.ContractService contractService;
 	@Autowired
 	UserControllerTest(MockMvc mockMvc) {
 		this.mockMvc = mockMvc;
@@ -118,6 +120,8 @@ class UserControllerTest {
 			.name("홍길동").role(Role.USER).passwordHash("not-for-response")
 			.lastLoginProvider(LoginProvider.LOCAL).build();
 		when(userService.login("user@example.com", " password ")).thenReturn(new AuthResult(user, "test-access", "test-refresh", Instant.parse("2030-01-01T00:00:00Z")));
+		// 계약상 역할은 실제 계약에서 채운다 (PROPERTY_011)
+		when(contractService.readContractRoles(1L)).thenReturn(java.util.List.of("LANDLORD", "TENANT"));
 
 		mockMvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
 			.content("""
@@ -125,7 +129,7 @@ class UserControllerTest {
 				"""))
 			.andExpect(status().isOk())
 			.andExpect(content().json("""
-				{"user":{"userId":1,"name":"홍길동","role":"USER","lastLoginProvider":"LOCAL","contractRoles":[]},"accessToken":"test-access","refreshToken":"test-refresh","refreshExpiresAt":"2030-01-01T00:00:00Z"}
+				{"user":{"userId":1,"name":"홍길동","role":"USER","lastLoginProvider":"LOCAL","contractRoles":["LANDLORD","TENANT"]},"accessToken":"test-access","refreshToken":"test-refresh","refreshExpiresAt":"2030-01-01T00:00:00Z"}
 				""", JsonCompareMode.STRICT));
 		verify(userService).login("user@example.com", " password ");
 	}
