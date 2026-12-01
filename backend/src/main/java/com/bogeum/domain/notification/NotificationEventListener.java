@@ -11,6 +11,7 @@ import com.bogeum.domain.aftersales.AfterSalesRequestCreatedEvent;
 import com.bogeum.domain.aftersales.AfterSalesStatusChangedEvent;
 import com.bogeum.domain.chat.ChatMessageCreatedEvent;
 import com.bogeum.domain.chat.ChatMessageReadEvent;
+import com.bogeum.domain.movein.MoveInDefectPhotoUploadedEvent;
 import com.bogeum.domain.property.BrokerageRequestCreatedEvent;
 import com.bogeum.domain.property.FavoritePropertyChangedEvent;
 
@@ -112,6 +113,18 @@ public class NotificationEventListener {
 		} catch (RuntimeException exception) {
 			log.error("AS 처리 상태 알림 생성 실패: asRequestId={}, asStatus={}", event.asRequestId(), event.asStatus(),
 				exception);
+		}
+	}
+
+	// 입주 하자 사진 저장이 확정되면 계약 임대인에게 알린다 (NOTIFY_017)
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	public void createMoveInDefectPhotoNotification(MoveInDefectPhotoUploadedEvent event) {
+		try {
+			notificationService.createMoveInDefectPhotoNotification(event.landlordUserId(), event.contractId(),
+				event.tenantName(), event.roadAddress(), event.photoCount());
+		} catch (RuntimeException exception) {
+			log.error("입주 하자 사진 알림 생성 실패: contractId={}, landlordUserId={}", event.contractId(),
+				event.landlordUserId(), exception);
 		}
 	}
 
