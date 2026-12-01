@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -30,6 +31,7 @@ public class MoveInService {
 	private final ImageProcessor imageProcessor;
 	// 기존 비공개 저장소를 접두사로 구분해 사용하며 AS의 접수·댓글 로직에는 의존하지 않는다.
 	private final ObjectProvider<AfterSalesImageStorage> storageProvider;
+	private final ApplicationEventPublisher eventPublisher;
 
 	/** 누적 상한이나 교체 없이 새 사진을 추가하며 실패하면 이번 요청 전체를 롤백한다. */
 	@Transactional
@@ -79,7 +81,11 @@ public class MoveInService {
 			photos.add(MoveInDefectPhoto.builder().contract(contract).uploadedBy(contract.getTenant())
 				.fileKey(key).caption(captions.get(index)).build());
 		}
-		return moveInRepository.saveAllAndFlush(photos);
+		List<MoveInDefectPhoto> saved = moveInRepository.saveAllAndFlush(photos);
+		// 올리기 한 번에 알림 하나. 저장이 되돌려지면 알림도 만들지 않는다 (NOTIFY_017)
+		eventPublisher.publishEvent(new MoveInDefectPhotoUploadedEvent(contractId, contract.getLandlord().getUserId(),
+			contract.getTenant().getName(), contract.getProperty().getRoadAddress(), saved.size()));
+		return saved;
 	}
 
 	/** 계약 임대인에게만 사진과 임시 조회 주소를 제공하며 업로드 기한은 검사하지 않는다 (MOVEIN_002). */
