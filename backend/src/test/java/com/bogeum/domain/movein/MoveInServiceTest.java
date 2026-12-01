@@ -21,6 +21,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -33,6 +34,7 @@ import com.bogeum.domain.aftersales.AfterSalesImageStorage;
 import com.bogeum.domain.contract.ContractRepository;
 import com.bogeum.domain.contract.model.Contract;
 import com.bogeum.domain.movein.model.MoveInDefectPhoto;
+import com.bogeum.domain.property.model.Property;
 import com.bogeum.domain.user.model.User;
 import com.bogeum.utils.ImageProcessor;
 
@@ -44,17 +46,20 @@ class MoveInServiceTest {
 	@Mock ImageProcessor processor;
 	@Mock ObjectProvider<AfterSalesImageStorage> provider;
 	@Mock AfterSalesImageStorage storage;
+	@Mock ApplicationEventPublisher eventPublisher;
 	MoveInService service;
 	final MockMultipartFile file = new MockMultipartFile("images", new byte[]{1});
-	final User tenant = User.builder().userId(22L).build();
+	final User tenant = User.builder().userId(22L).name("최세입").build();
+	final User landlord = User.builder().userId(7L).build();
+	final Property property = Property.builder().roadAddress("서울특별시 마포구 월드컵로 61").build();
 
 	@BeforeEach
 	void setup() {
-		service = new MoveInService(photos, contracts, processor, provider);
+		service = new MoveInService(photos, contracts, processor, provider, eventPublisher);
 	}
 
 	void contract() {
-		when(contracts.findById(1L)).thenReturn(Optional.of(Contract.builder().contractId(1L).tenant(tenant)
+		when(contracts.findById(1L)).thenReturn(Optional.of(Contract.builder().contractId(1L).tenant(tenant).landlord(landlord).property(property)
 			.contractedAt(LocalDate.now(ZoneId.of("Asia/Seoul")).atStartOfDay())
 			.startAt(LocalDateTime.now().plusMonths(2)).endAt(LocalDateTime.now().plusYears(2)).build()));
 	}
@@ -151,6 +156,8 @@ class MoveInServiceTest {
 				assertThat(photo.getFileKey()).startsWith("movein-defect-photos/1/").endsWith(".jpg");
 			});
 			assertThat(result.get(0).getFileKey()).isNotEqualTo(result.get(1).getFileKey());
+			// 두 장을 올려도 임대인 알림 사건은 하나다 (NOTIFY_017)
+			verify(eventPublisher).publishEvent(new MoveInDefectPhotoUploadedEvent(1L, 7L, "최세입", "서울특별시 마포구 월드컵로 61", 2));
 			complete(TransactionSynchronization.STATUS_COMMITTED);
 			verify(storage, never()).delete(anyString());
 		} finally { TransactionSynchronizationManager.clearSynchronization(); }
@@ -166,7 +173,7 @@ class MoveInServiceTest {
 			error(() -> service.uploadPhotos(22L, 1L, List.of(file, file), List.of("", "")), ErrorCode.MOVEIN_STORAGE_UNAVAILABLE);
 			assertThatCode(() -> complete(TransactionSynchronization.STATUS_ROLLED_BACK)).doesNotThrowAnyException();
 			verify(storage, times(2)).delete(anyString());
-			verifyNoInteractions(photos);
+			verifyNoInteractions(photos, eventPublisher);
 		} finally { TransactionSynchronizationManager.clearSynchronization(); }
 	}
 
@@ -178,6 +185,7 @@ class MoveInServiceTest {
 		try {
 			assertThatThrownBy(() -> service.uploadPhotos(22L, 1L, List.of(file, file), List.of("a", "b")))
 				.isInstanceOf(DataIntegrityViolationException.class);
+			verifyNoInteractions(eventPublisher);
 			complete(TransactionSynchronization.STATUS_UNKNOWN);
 			var written = ArgumentCaptor.forClass(String.class);
 			var deleted = ArgumentCaptor.forClass(String.class);
