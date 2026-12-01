@@ -30,6 +30,7 @@ public class NotificationService {
 	private static final String AS_REQUESTED_TITLE = "새 AS 요청";
 	private static final String AS_ANSWERED_TITLE = "AS 요청 답변";
 	private static final String AS_STATUS_CHANGED_TITLE = "AS 처리 상태 변경";
+	private static final String DEFECT_PHOTO_UPLOADED_TITLE = "입주 하자 사진 등록";
 	private static final int CHAT_PREVIEW_MAX_LENGTH = 100;
 	private static final int MAX_PAGE_SIZE = 20;
 
@@ -139,6 +140,18 @@ public class NotificationService {
 		createNotification(userRepository.getReferenceById(tenantUserId), NotificationType.AS_ANSWERED,
 			AS_STATUS_CHANGED_TITLE, roadAddress + " 매물 AS 요청이 '" + statusLabel + "' 상태로 바뀌었어요.",
 			NotificationRefType.AS_REQUEST, asRequestId);
+	}
+
+	/**
+	 * 임차인이 입주 하자 사진을 올리면 계약 임대인에게 알림을 만든다 (NOTIFY_017).
+	 * 사진은 계약에 묶여 있어 계약을 가리킨다. 사진 저장이 끝난 뒤 불리므로 새 트랜잭션에서 저장한다
+	 */
+	@Transactional(propagation = Propagation.REQUIRES_NEW)
+	public void createMoveInDefectPhotoNotification(Long landlordUserId, Long contractId, String tenantName,
+			String roadAddress, int photoCount) {
+		createNotification(userRepository.getReferenceById(landlordUserId), NotificationType.DEFECT_PHOTO_UPLOADED,
+			DEFECT_PHOTO_UPLOADED_TITLE, tenantName + "님이 " + roadAddress + " 매물의 입주 하자 사진 " + photoCount + "장을 올렸어요.",
+			NotificationRefType.CONTRACT, contractId);
 	}
 
 	/**
