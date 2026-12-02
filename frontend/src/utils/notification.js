@@ -22,6 +22,7 @@ export function formatNotificationTime(createdAt, now = new Date()) {
 // 알림을 눌렀을 때 갈 화면. 채팅은 채팅방, 중개 신청은 신청 상세 화면이 없어서 중개사의 신청 목록으로 잇는다 (NOTIFY_022)
 // AS는 대상이 같은 AS_REQUEST라 종류로 받는 사람을 나눈다. 접수는 임대인 AS 화면, 답변·상태 변경은 임차인 AS 화면 (NOTIFY_015, NOTIFY_016)
 // 관심 매물은 가격 변경·삭제·계약 완료 모두 매물 상세로 잇는다. 삭제·계약된 매물은 상세가 404 안내를 보여 준다 (NOTIFY_020)
+// 입주 하자 사진은 임대인의 하자 사진 확인 화면으로 잇는다. 대상은 계약이지만 화면이 아직 계약을 고르지 않아 이동만 한다 (NOTIFY_017)
 // 다른 종류는 그 알림을 만들 때 이동할 화면을 정한다. 그 전까지는 읽음 처리만 하고 이동하지 않는다
 export function getNotificationPath({ type, refType, refId }) {
   if (refType === 'CHAT_ROOM') return `/chats/${refId}`
@@ -29,5 +30,6 @@ export function getNotificationPath({ type, refType, refId }) {
   if (type === 'AS_REQUESTED') return '/care/as'
   if (type === 'AS_ANSWERED') return '/my-home/as'
   if (type === 'FAVORITE_CHANGED') return `/properties/${refId}`
+  if (type === 'DEFECT_PHOTO_UPLOADED') return '/care/move-in'
   return null
 }
