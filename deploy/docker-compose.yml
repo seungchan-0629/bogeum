@@ -1,0 +1,40 @@
+# 운영·스테이징 서버용. 서버의 /opt/bogeum 에 복사되어 실행된다.
+# TAG 는 같은 폴더의 .env(deploy.sh가 씀)에서, 비밀값은 bogeum.env 에서 읽는다.
+# 개발용 DB는 backend/docker-compose.yml을 그대로 쓴다.
+services:
+  mysql:
+    image: mysql:8.0
+    restart: always
+    env_file: bogeum.env
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # DB가 비어 있을 때 딱 한 번 실행되는 SQL
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      retries: 20
+    # ports를 열지 않아 서버 밖에서는 접속할 수 없다
+
+  backend:
+    image: ghcr.io/seungchan-0629/bogeum-backend:${TAG}
+    restart: always
+    env_file: bogeum.env
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  frontend:
+    image: ghcr.io/seungchan-0629/bogeum-frontend:${TAG}
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./certs:/etc/nginx/certs:ro
+      - ./acme:/var/www/acme:ro
+    depends_on:
+      - backend
+
+volumes:
+  mysql-data:

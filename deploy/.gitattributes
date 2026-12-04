@@ -1,0 +1,2 @@
+# 리눅스 서버에서 실행하므로 Windows에서 받아도 줄바꿈을 LF로 유지한다
+*.sh text eol=lf

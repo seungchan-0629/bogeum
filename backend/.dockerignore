@@ -1,0 +1,3 @@
+# 이미지에는 bootJar 결과물만 넘긴다 (.env 등이 들어가지 않게)
+*
+!build/libs/*-SNAPSHOT.jar
