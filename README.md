@@ -33,7 +33,7 @@
 | 🗂️ **편리하게 관리한다** | 계약을 등록하면 월세 납부, 기한 알림, 입주 기록, 정산까지 이어진다 |
 
 #### 프로젝트 기획부터 개발 기간
-`2026.09.28 ~ 2026.11.20`
+`2026.09.28 ~ 진행 중`
 
 <br>
 
@@ -86,7 +86,17 @@
 <img src="https://img.shields.io/badge/Spring_Security-6DB33F?style=for-the-badge&logo=springsecurity&logoColor=white"/>
 <img src="https://img.shields.io/badge/Spring_Data_JPA-6DB33F?style=for-the-badge&logo=spring&logoColor=white"/>
 <img src="https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white"/>
+<img src="https://img.shields.io/badge/WebSocket_·_STOMP-010101?style=for-the-badge&logo=socketdotio&logoColor=white"/>
 <img src="https://img.shields.io/badge/Gradle-02303A?style=for-the-badge&logo=gradle&logoColor=white"/>
+</div>
+
+### External
+<div>
+<img src="https://img.shields.io/badge/AWS_S3-569A31?style=for-the-badge&logo=amazons3&logoColor=white"/>
+<img src="https://img.shields.io/badge/SOLAPI_(SMS)-1E40AF?style=for-the-badge&logoColor=white"/>
+<img src="https://img.shields.io/badge/Naver_Login-03C75A?style=for-the-badge&logo=naver&logoColor=white"/>
+<img src="https://img.shields.io/badge/Kakao_Login-FFCD00?style=for-the-badge&logo=kakaotalk&logoColor=black"/>
+<img src="https://img.shields.io/badge/Google_Login-4285F4?style=for-the-badge&logo=google&logoColor=white"/>
 </div>
 
 ### Data
@@ -98,6 +108,8 @@
 ### Tools
 <div>
 <img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white"/>
+<img src="https://img.shields.io/badge/Nginx-009639?style=for-the-badge&logo=nginx&logoColor=white"/>
+<img src="https://img.shields.io/badge/GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white"/>
 <img src="https://img.shields.io/badge/Git-F05032?style=for-the-badge&logo=git&logoColor=white"/>
 <img src="https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white"/>
 <img src="https://img.shields.io/badge/Notion-000000?style=for-the-badge&logo=notion&logoColor=white"/>
@@ -114,48 +126,62 @@ flowchart LR
     subgraph FrontLayer [" 🎨 Frontend "]
         direction TB
         React[⚛️ React 19 + Vite<br/>React Router · TanStack Query · Zustand]
-        Proxy[🔀 Vite Proxy<br/>/api · /property/]
+        Proxy[🔀 Vite Proxy · Nginx<br/>API · /ws 를 백엔드로 전달]
     end
 
     subgraph BackendLayer [" ⚙️ Backend · Spring Boot 4 "]
         direction TB
         Security[🔐 Spring Security<br/>JwtFilter · CSRF · 역할 권한]
         Controller[Controller]
+        Stomp[💬 WebSocket · STOMP<br/>채팅 · 알림 실시간]
         Service[Service<br/>@Transactional]
         Repository[Spring Data JPA]
         Security --> Controller --> Service --> Repository
+        Stomp --> Service
     end
 
     subgraph DataLayer [" 💾 Data "]
         DB[(MySQL 8<br/>Docker)]
+        S3[(AWS S3<br/>매물·계약서·하자 사진)]
     end
 
-    subgraph External [" 🔗 외부 연동 (예정) "]
+    subgraph External [" 🔗 외부 연동 "]
         direction TB
         Postcode[📍 우편번호 검색]
-        Payment[💳 PG · CMS<br/>월세 자동 납부]
-        AI[🤖 AI 챗봇]
+        Social[🔑 소셜 로그인<br/>네이버 · 카카오 · 구글]
+        Sms[📱 SOLAPI<br/>휴대폰 인증 문자]
+        Bank[🏦 오픈뱅킹<br/>모의 서버 fake-kftc]
     end
+
+    AI[🤖 AI 챗봇<br/>예정]
 
     User ==>|HTTPS| React
     React --> Proxy
     Proxy ==>|REST · Bearer JWT| Security
+    Proxy ==>|/ws| Stomp
     Repository --> DB
-    React -.-> Postcode
-    Service -.-> Payment
+    Service --> S3
+    React --> Postcode
+    Service --> Social
+    Service --> Sms
+    Service --> Bank
     Service -.-> AI
 
     classDef front fill:#dbeafe,stroke:#3b82f6,stroke-width:2px,color:#1e3a8a
     classDef backend fill:#ede9fe,stroke:#8b5cf6,stroke-width:2px,color:#4c1d95
     classDef data fill:#dcfce7,stroke:#22c55e,stroke-width:2px,color:#14532d
-    classDef external fill:#f3f4f6,stroke:#9ca3af,stroke-width:1px,stroke-dasharray:4 3,color:#374151
+    classDef external fill:#fef3c7,stroke:#f59e0b,stroke-width:1px,color:#78350f
+    classDef todo fill:#f3f4f6,stroke:#9ca3af,stroke-width:1px,stroke-dasharray:4 3,color:#374151
 
     class React,Proxy front
-    class Security,Controller,Service,Repository backend
-    class DB data
-    class Postcode,Payment,AI external
+    class Security,Controller,Stomp,Service,Repository backend
+    class DB,S3 data
+    class Postcode,Social,Sms,Bank external
+    class AI todo
 ```
 
+- 채팅과 알림은 WebSocket(STOMP)으로 실시간 전달하고, 사진은 S3에 저장해요.
+- 월세 계좌 등록·출금·송금은 금융결제원 오픈뱅킹 API를 흉내 내는 로컬 모의 서버(`fake-kftc`)로 연동해요.
 - 화면은 Access 토큰을 메모리에 두고 `Authorization: Bearer` 헤더로 보내요. 만료되면 Refresh 토큰으로 자동 갱신해요.
 - 백엔드는 기능별 패키지(`domain/{user, agent, property, contract, rent, settlement, chat, notification, risk, ...}`)로 나눠요.
 
@@ -183,7 +209,7 @@ flowchart LR
 | **매물 검색·상세** | 매물 종류·가격·면적·지역·지하철역 등 조건 검색, 상세 정보와 사진 | PROPERTY_003~005 |
 | **관심 매물 · 추천** | 관심 매물 저장, 조회 지역 기반 인기 매물과 유사 매물 추천 | FAVORITE_001~003, RECOMMEND_001~002 |
 | **채팅** | 매물별 1:1 실시간 채팅, 이미지 전송, 읽음 표시, 차단 | CHAT_002~010 |
-| **월세 자동 납부** | PG·CMS로 결제 수단 등록, 납부일 자동 결제와 실패 시 재시도 | USER_013~014, RENT_004~007 |
+| **월세 자동 납부** | 오픈뱅킹으로 출금 계좌 등록, 납부일 자동 출금과 실패 시 재시도 | USER_013~014, RENT_004~007 |
 | **수납 현황 · 정산** | 매물별 월세 수납 현황, 결제 성공 시 임대인에게 즉시 지급 | USER_015, RENT_003, SETTLE_001~002 |
 | **입주 · AS · 클레임** | 입주 하자 사진 기록, 시설 AS 요청·응답, 매물별 클레임 접수 | MOVEIN_001~002, AS_001~003, CLAIM_001 |
 | **위험 정보 안내** | 매물 상세·채팅방에서 확인된 위험 신호를 안내 (사유 상세는 비공개) | RISK_006~007 |
@@ -205,7 +231,7 @@ flowchart LR
 | **매물 · 위험 매물 관리** | 등록 매물 열람, 위험 매물 조회와 숨김 처리 | PROPERTY_001, RISK_004~005 |
 | **위험 사용자 관리** | 보증금 미지급·월세 연체 등으로 위험 사용자 등록·조회·수정 | RISK_001~003 |
 | **월세 납부 · 연체 내역** | 임차인별 납부 내역, 결제 실패·연체 목록 | RENT_001~002 |
-| **신고 대화 열람** | 신고된 건에 한해 1:1 대화 이력 열람 | CHAT_001 |
+| **신고 대화 열람 · 처리** | 신고된 건에 한해 1:1 대화 이력 열람, 확인 후 처리 완료 | CHAT_001, CHAT_012 |
 
 ### 🌐 공통
 
@@ -234,8 +260,8 @@ flowchart LR
 
     classDef done fill:#dcfce7,stroke:#22c55e,stroke-width:2px,color:#14532d
     classDef todo fill:#f3f4f6,stroke:#9ca3af,stroke-width:1px,color:#374151
-    class A,B,C,D,E done
-    class F,G,H,I,J todo
+    class A,B,C,D,E,F,G,H done
+    class I,J todo
 ```
 
 > 🟩 구현 완료 · ⬜ 개발 중
@@ -255,12 +281,32 @@ flowchart LR
 <br>
 
 #### 1. DB (Docker MySQL, 포트 3307)
-`backend/.env`를 만들고 아래 키를 채워요. 값은 팀 내에서 공유해요.
+`backend/.env`를 만들고 아래 키를 채워요. 값은 팀 내에서 공유해요. 백엔드가 실행할 때 이 파일을 함께 읽어요.
 
 ```properties
+# 필수 (기본값 없음)
 DB_URL=
 DB_USERNAME=
 DB_PASSWORD=
+AWS_ACCESS_KEY=
+AWS_SECRET_KEY=
+AWS_REGION=
+AWS_S3_BUCKET=            # AS 사진
+AWS_S3_PROPERTY_BUCKET=   # 매물 사진
+AWS_S3_CONTRACT_BUCKET=   # 계약서 사진
+AWS_S3_CHAT_BUCKET=       # 채팅 사진
+SOLAPI_API_KEY=           # 휴대폰 인증 문자
+SOLAPI_API_SECRET=
+SOLAPI_SENDER_NUMBER=
+
+# 선택 (비우면 해당 기능만 쓸 수 없음)
+NAVER_CLIENT_ID=
+NAVER_CLIENT_SECRET=
+KAKAO_CLIENT_ID=
+KAKAO_CLIENT_SECRET=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+DEV_ADMIN_PASSWORD=       # 개발용 관리자 계정 비밀번호
 ```
 
 ```bash
@@ -282,9 +328,17 @@ cd frontend
 npm install
 npm run dev           # 실행
 npm run lint          # 린트 (oxlint)
+npm test              # 테스트
 npm run build         # 빌드
 ```
-- 개발 중에는 Vite가 `/api`, `/property/` 요청을 `http://localhost:8080`으로 프록시해요.
+- 개발 중에는 Vite가 백엔드 API 요청과 채팅 실시간 연결(`/ws`)을 `http://localhost:8080`으로 넘겨요. 경로 목록은 `frontend/vite.config.js`에 있어요.
+
+#### 4. 모의 오픈뱅킹 서버 (http://localhost:8090)
+월세 계좌 등록·출금·송금을 써 볼 때만 켜요. 실제 금융기관에는 연결하지 않아요.
+```bash
+cd fake-kftc
+npm start
+```
 
 #### 폴더 구조
 ```
@@ -296,11 +350,37 @@ bogeum/
 │     ├─ config/          Security · JWT 필터 · 전역 설정
 │     └─ utils/
 ├─ frontend/   React 19 · Vite
-│  └─ src/  api · components · pages · hooks · stores · router · utils
+│  ├─ src/     api · components · pages · hooks · stores · router · utils
+│  └─ nginx/   배포용 Nginx 설정
+├─ fake-kftc/  모의 오픈뱅킹 서버 (Node.js)
+├─ deploy/     서버 배포용 docker compose · deploy.sh
+├─ .github/    이슈·PR 템플릿, CI·배포 워크플로
 └─ docs/       ERD 등 산출물
 ```
 
 </details>
+
+---
+
+## 🔄 CI / CD
+
+```mermaid
+flowchart LR
+    A[🌿 기능 브랜치] -->|PR| B{{✅ CI<br/>백엔드 테스트<br/>프론트 린트·테스트·빌드}}
+    B -->|merge| C[dev]
+    C -->|PR · CI| D[main]
+    D -->|merge| E[🖥️ self-hosted runner<br/>jar · Docker 이미지 빌드]
+    E --> F[🚀 스테이징 서버<br/>deploy.sh]
+
+    classDef ci fill:#dbeafe,stroke:#3b82f6,stroke-width:2px,color:#1e3a8a
+    classDef cd fill:#dcfce7,stroke:#22c55e,stroke-width:2px,color:#14532d
+    class B ci
+    class E,F cd
+```
+
+- **CI** (`.github/workflows/ci.yml`): dev·main으로 가는 PR마다 백엔드 테스트(Java 17)와 프론트 린트·테스트·빌드(Node 22)를 동시에 검사해요.
+- **CD** (`.github/workflows/deploy-staging.yml`): main에 merge되면 VM의 self-hosted runner가 백엔드·프론트 이미지를 만들고 `deploy/deploy.sh`로 스테이징 서버에 배포해요. Actions 탭에서 직접 다시 실행할 수도 있어요.
+- 서버는 `deploy/docker-compose.yml`로 MySQL · 백엔드 · 프론트(Nginx, HTTPS) 세 컨테이너를 띄워요.
 
 ---
 
@@ -318,7 +398,7 @@ bogeum/
 #### 브랜치
 | 브랜치 | 용도 |
 |---|---|
-| `main` | 배포용 안정 버전 |
+| `main` | 배포용 안정 버전. merge되면 스테이징 서버에 자동 배포 |
 | `dev` | 다음 버전 개발. 기능 브랜치가 모이는 곳 |
 | `feat/{영역}/{기능}` | 기능 개발 (예: `feat/backend/property_request`) |
 | `fix/…` · `chore/…` | 버그 수정 · 문서·설정 작업 |
@@ -334,7 +414,14 @@ bogeum/
 | `[Design]` | CSS·레이아웃 |
 | `[Chore]` | 빌드·패키지·설정 등 코드 외 작업 |
 
-예) `[Feat] - 매물 중개 신청 기능 구현 - PropertyController: 중개 신청 API 추가`
+커밋은 변경 파일 단위로 나누고, `[말머리] #이슈번호 - 제목` 아래에 상세 내용과 파일 경로를 적어요. (`.github/COMMIT_MESSAGE` 참고)
+
+```
+[Feat] #147 - 채팅 차단·해제 API 함수 추가
+
+- 상대 차단 (POST /chat/rooms/{chatRoomId}/block), 차단 해제 (DELETE /chat/rooms/{chatRoomId}/block)
+  frontend/src/api/chat/index.js
+```
 
 #### 이슈 · PR
 - 모든 작업은 이슈를 만든 뒤 시작해요. 이슈 제목은 `[Feat] {요구사항 ID} {기능명} (BE/FE)` 형식이에요.
