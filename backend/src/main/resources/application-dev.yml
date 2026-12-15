@@ -21,6 +21,7 @@ spring:
         property-bucket: ${AWS_S3_PROPERTY_BUCKET} # 매물 이미지 저장 버킷
         contract-bucket: ${AWS_S3_CONTRACT_BUCKET} # 계약서 이미지 저장 버킷
         chat-bucket: ${AWS_S3_CHAT_BUCKET} # 채팅 이미지 저장 버킷 (CHAT_004)
+        endpoint: ${AWS_S3_ENDPOINT:} # S3 호환 저장소(Oracle) 주소, 비우면 AWS S3
       region:
         static: ${AWS_REGION}
   servlet:
