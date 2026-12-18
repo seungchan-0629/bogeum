@@ -34,4 +34,7 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 	// 한 사람이 한 대상(채팅방 등)에 대해 받은 안 읽은 알림
 	List<Notification> findAllByUser_UserIdAndTypeAndRefTypeAndRefIdAndReadAtIsNull(Long userId, NotificationType type,
 		NotificationRefType refType, Long refId);
+
+	// 한 대상(계약 등)에 이 종류 알림을 이미 보냈는지. 하루 한 번 도는 안내가 두 번 가지 않게 본다 (NOTIFY_018)
+	boolean existsByTypeAndRefTypeAndRefId(NotificationType type, NotificationRefType refType, Long refId);
 }

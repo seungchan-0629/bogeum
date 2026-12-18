@@ -25,6 +25,8 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class MoveInService {
 	private static final int MAX_PHOTOS_PER_REQUEST = 10;
+	// 계약일부터 이 날수가 지난 날까지 올릴 수 있다. 기한 안내(NOTIFY_018)도 같은 값을 쓴다
+	static final int UPLOAD_PERIOD_DAYS = 7;
 
 	private final MoveInRepository moveInRepository;
 	private final ContractRepository contractRepository;
@@ -120,7 +122,7 @@ public class MoveInService {
 
 	// contractedAt은 날짜로 등록된다. 한국 날짜 기준 계약 당일과 +7일의 날짜 전체를 포함한다.
 	static void validateUploadDate(LocalDate contractedDate, LocalDate today) {
-		if (today.isBefore(contractedDate) || today.isAfter(contractedDate.plusDays(7))) {
+		if (today.isBefore(contractedDate) || today.isAfter(contractedDate.plusDays(UPLOAD_PERIOD_DAYS))) {
 			throw MoveInException.outsideUploadPeriod();
 		}
 	}
