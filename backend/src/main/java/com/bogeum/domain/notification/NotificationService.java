@@ -1,5 +1,6 @@
 package com.bogeum.domain.notification;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.context.ApplicationEventPublisher;
@@ -31,6 +32,7 @@ public class NotificationService {
 	private static final String AS_ANSWERED_TITLE = "AS 요청 답변";
 	private static final String AS_STATUS_CHANGED_TITLE = "AS 처리 상태 변경";
 	private static final String DEFECT_PHOTO_UPLOADED_TITLE = "입주 하자 사진 등록";
+	private static final String DEFECT_PHOTO_DEADLINE_TITLE = "입주 하자 사진 기한 임박";
 	private static final int CHAT_PREVIEW_MAX_LENGTH = 100;
 	private static final int MAX_PAGE_SIZE = 20;
 
@@ -151,6 +153,23 @@ public class NotificationService {
 			String roadAddress, int photoCount) {
 		createNotification(userRepository.getReferenceById(landlordUserId), NotificationType.DEFECT_PHOTO_UPLOADED,
 			DEFECT_PHOTO_UPLOADED_TITLE, tenantName + "님이 " + roadAddress + " 매물의 입주 하자 사진 " + photoCount + "장을 올렸어요.",
+			NotificationRefType.CONTRACT, contractId);
+	}
+
+	/**
+	 * 입주 하자 사진 업로드 마감 하루 전에 사진을 올리지 않은 임차인에게 안내 알림을 만든다 (NOTIFY_018).
+	 * 같은 계약에 이미 보냈으면 다시 만들지 않는다. 계약마다 따로 저장해 한 건이 실패해도 다른 계약은 이어 간다
+	 */
+	@Transactional(propagation = Propagation.REQUIRES_NEW)
+	public void createMoveInDeadlineNotification(Long tenantUserId, Long contractId, String roadAddress,
+			LocalDate deadline) {
+		if (notificationRepository.existsByTypeAndRefTypeAndRefId(NotificationType.DEFECT_PHOTO_DEADLINE,
+				NotificationRefType.CONTRACT, contractId)) {
+			return;
+		}
+		createNotification(userRepository.getReferenceById(tenantUserId), NotificationType.DEFECT_PHOTO_DEADLINE,
+			DEFECT_PHOTO_DEADLINE_TITLE, roadAddress + " 매물의 입주 하자 사진은 " + deadline.getMonthValue() + "월 "
+				+ deadline.getDayOfMonth() + "일까지 올릴 수 있어요.",
 			NotificationRefType.CONTRACT, contractId);
 	}
 
